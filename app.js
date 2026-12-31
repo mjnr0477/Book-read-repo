@@ -7,6 +7,10 @@ const dialogContent=document.getElementById("dialog-content");
 let books=[];
 let activeFilter="all";
 let selectedFormat="all";
+function initialSavedBooks(){
+ try{return new Set(window.BookReadShelf?.load(window.localStorage)||[])}catch{return new Set()}
+}
+let savedBooks=initialSavedBooks();
 
 /* Warm a retailer's connection before the user opens it. This never changes
    the destination URL or delays the browser's normal link navigation. */
@@ -78,7 +82,11 @@ function render(){
   const searchable=[book.title,book.category,book.description,book.isbn,editionText].filter(Boolean).join(" ").toLowerCase();
   const matches=searchable.includes(term);
   const ready=(book.editions||[]).length>0;
-  return matches&&(activeFilter==="all"||(activeFilter==="available"&&ready)||(activeFilter==="coming"&&!ready));
+  const matchesFilter=activeFilter==="all"||
+   (activeFilter==="available"&&ready)||
+   (activeFilter==="coming"&&!ready)||
+   (activeFilter==="saved"&&savedBooks.has(book.id));
+  return matches&&matchesFilter;
  });
  count.textContent=visible.length+" "+(visible.length===1?"book":"books");
  grid.innerHTML=visible.map(book=>{
@@ -93,6 +101,9 @@ function render(){
   if(fallback)fallback.hidden=false;
  }));
  empty.hidden=visible.length>0;
+ if(!visible.length)empty.textContent=activeFilter==="saved"
+  ?"Your reading list is empty. Open a book and save it to keep it here on this device."
+  :"No books match that search. Try another title or subject.";
 }
 function renderHeroCovers(){
  const container=document.getElementById("hero-covers");
@@ -121,7 +132,7 @@ function openBook(id){
  const coverHtml=book.coverUrl
   ? `<div class="dialog-cover-frame"><img class="dialog-cover-image" src="${esc(book.coverUrl)}" alt="Cover of ${esc(book.title)}"><span class="dialog-cover-fallback" hidden>${esc(book.title)}</span></div>`
   : `<div class="dialog-cover-frame dialog-cover-placeholder ${esc(book.cover||"blue")}">${esc(book.title)}</div>`;
- dialogContent.innerHTML=`<div class="dialog-book-intro">${coverHtml}<div class="dialog-book-copy"><p class="eyebrow">${esc(book.category||"BOOK DETAILS")}</p><h2 class="dialog-title">${esc(book.title)}</h2><p class="dialog-description">${esc(book.description||"Book description not yet verified. Check the retailer's product page for the publisher's full description.")}</p></div></div>${universalHtml}<h3 class="store-search-heading">Book-specific retailer listings</h3><div class="edition-list" id="direct-editions"></div><h3 class="store-search-heading">Shop this title by format</h3><div class="format-tabs" role="group" aria-label="Choose book format">${Object.entries(formatNames).map(([key,label])=>`<button type="button" class="format-button ${key==="all"?"active":""}" data-format="${key}">${label}</button>`).join("")}</div><p class="store-search-note" id="format-note">Choose a retailer to check its current listing. Search links do not guarantee stock or availability.</p><div class="edition-list" id="retailer-results"></div>${isSelectExclusive?'<p class="select-note">This eBook is enrolled in Kindle Select. Digital-store searches are limited to Amazon while that exclusivity applies; print editions can still be searched separately.</p>':""}`;
+ dialogContent.innerHTML=`<div class="dialog-book-intro">${coverHtml}<div class="dialog-book-copy"><p class="eyebrow">${esc(book.category||"BOOK DETAILS")}</p><h2 class="dialog-title">${esc(book.title)}</h2><p class="dialog-description">${esc(book.description||"Book description not yet verified. Check the retailer's product page for the publisher's full description.")}</p><button class="save-book-button" type="button" data-save-book="${esc(book.id)}" aria-pressed="${savedBooks.has(book.id)}">${savedBooks.has(book.id)?"✓ Saved to my reading list":"☆ Save to my reading list"}</button><p class="saved-status" id="saved-status" role="status" aria-live="polite"></p></div></div>${universalHtml}<h3 class="store-search-heading">Book-specific retailer listings</h3><div class="edition-list" id="direct-editions"></div><h3 class="store-search-heading">Shop this title by format</h3><div class="format-tabs" role="group" aria-label="Choose book format">${Object.entries(formatNames).map(([key,label])=>`<button type="button" class="format-button ${key==="all"?"active":""}" data-format="${key}">${label}</button>`).join("")}</div><p class="store-search-note" id="format-note">Choose a retailer to check its current listing. Search links do not guarantee stock or availability.</p><div class="edition-list" id="retailer-results"></div>${isSelectExclusive?'<p class="select-note">This eBook is enrolled in Kindle Select. Digital-store searches are limited to Amazon while that exclusivity applies; print editions can still be searched separately.</p>':""}`;
  const dialogCover=dialogContent.querySelector(".dialog-cover-image");
  if(dialogCover)dialogCover.addEventListener("error",()=>{
   dialogCover.hidden=true;
@@ -155,6 +166,26 @@ function renderRetailers(book){
  // Keep each store visible once per format, so users can compare edition-specific results.
  results.innerHTML=entries.map(item=>`<div class="edition retailer-result"><div><strong>${esc(item.name)}</strong><small>${esc(formatNames[item.format])} · ${item.searchable?"title search; stock not confirmed":"official store homepage; search title there"}</small></div><a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${item.searchable?"Search title":"Visit store"} ↗</a></div>`).join("");
 }
+dialogContent.addEventListener("click",event=>{
+ const button=event.target.closest("[data-save-book]");
+ if(!button)return;
+ const id=button.dataset.saveBook;
+ const next=window.BookReadShelf?.toggle([...savedBooks],id);
+ let storage=null;
+ try{storage=window.localStorage}catch{}
+ if(!next||!window.BookReadShelf.save(storage,next)){
+  const status=dialogContent.querySelector("#saved-status");
+  if(status)status.textContent="Browser storage is unavailable. Your list could not be saved.";
+  return;
+ }
+ savedBooks=new Set(next);
+ const isSaved=savedBooks.has(id);
+ button.textContent=isSaved?"✓ Saved to my reading list":"☆ Save to my reading list";
+ button.setAttribute("aria-pressed",String(isSaved));
+ const status=dialogContent.querySelector("#saved-status");
+ if(status)status.textContent=isSaved?"Saved on this device.":"Removed from your saved list.";
+ render();
+});
 grid.addEventListener("click",event=>{const card=event.target.closest("[data-id]");if(card)openBook(card.dataset.id)});
 grid.addEventListener("keydown",event=>{if((event.key==="Enter"||event.key===" ")&&event.target.matches("[data-id]")){event.preventDefault();openBook(event.target.dataset.id)}});
 search.addEventListener("input",render);

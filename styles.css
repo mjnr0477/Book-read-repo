@@ -44,3 +44,9 @@
  .dialog-book-intro{grid-template-columns:84px minmax(0,1fr);gap:11px}
  .dialog-cover-frame{height:130px;min-height:130px}
 }
+
+/* Personal reading list */
+.save-book-button{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:10px 13px;border:1px solid #a68b57;background:#252a34;color:#f0d39c;border-radius:5px;font-size:12px;font-weight:750;cursor:pointer}
+.save-book-button[aria-pressed="true"]{background:#3b3428;border-color:#d8b779;color:#f4dfb7}
+.save-book-button:focus-visible{outline:2px solid #d8b779;outline-offset:3px}
+.saved-status{min-height:1.3em;color:#777b83;font-size:11px;margin:8px 0 0}

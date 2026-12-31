@@ -14,7 +14,7 @@ function storage(initial=null){
  };
 }
 assert.deepEqual(Array.from(shelf.load(storage(JSON.stringify(["a","b","a",3,""])))),["a","b"]);
-assert.deepEqual(Array.from(shelf.load(storage("not-json")),[]);
+assert.deepEqual(Array.from(shelf.load(storage("not-json"))),[]);
 assert.deepEqual(Array.from(shelf.toggle(["a"],"b")),["a","b"]);
 assert.deepEqual(Array.from(shelf.toggle(["a","b"],"a")),["b"]);
 const store=storage();
